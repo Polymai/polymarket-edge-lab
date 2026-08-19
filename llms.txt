@@ -1,0 +1,26 @@
+# Polymarket Edge Lab
+
+> A read-only analysis desk for Polymarket prediction markets. It scans open
+> markets, ranks them by quoted spread, resting-depth imbalance, fill slippage
+> and event overround, and opens a two-sided YES / NO level-2 order book.
+
+## What it does
+- Live scan of open Polymarket markets with YES / NO prices, spread, 24h volume and an edge score.
+- Two-sided level-2 depth viewer for the selected market, streamed live while a book is open.
+- Event overround check: sums every outcome price inside one event against a fair 100%.
+- Personal watchlist with price alerts and pinned order-book snapshots, kept on the signed-in account.
+
+## Scores
+- Quoted spread: best ask minus best bid, in cents.
+- Book imbalance: resting bid depth against resting ask depth across the top of the book.
+- Fill slippage: what a benchmark order pays walking the book, measured against the mid.
+- Event overround: the summed outcome prices of one event minus 100%.
+
+## Data sources
+- A local snapshot service on the same origin when one is running.
+- Otherwise the public Polymarket Gamma market API and the public CLOB order-book API.
+- Live book updates come from the public CLOB market websocket channel.
+
+## Limits
+- Read-only analysis. The lab never places orders, holds funds, or gives trading advice.
+- Figures reflect the public order book at the time of the scan.

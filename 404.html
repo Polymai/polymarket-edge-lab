@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Polymarket Edge Lab — live order-book edge for prediction markets</title>
+<meta name="description" content="Polymarket Edge Lab reads live Polymarket markets and CLOB order books, scores spread, book imbalance, fill slippage and event overround, and keeps a two-sided YES/NO depth viewer with a personal watchlist and saved book snapshots." />
+<meta name="theme-color" content="#080b14" />
+<meta name="color-scheme" content="dark" />
+<meta name="robots" content="index, follow" />
+
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Polymarket Edge Lab" />
+<meta property="og:title" content="Polymarket Edge Lab — live order-book edge for prediction markets" />
+<meta property="og:description" content="Scan live Polymarket markets, rank them by spread, book imbalance, fill slippage and event overround, then open the two-sided YES/NO order book." />
+<meta property="og:image" content="assets/depth-field.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Polymarket Edge Lab — live order-book edge for prediction markets" />
+<meta name="twitter:description" content="Scan live Polymarket markets, rank them by spread, book imbalance, fill slippage and event overround, then open the two-sided YES/NO order book." />
+<meta name="twitter:image" content="assets/depth-field.png" />
+
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+<link rel="apple-touch-icon" href="assets/favicon.svg" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
+
+<link rel="stylesheet" href="css/base.css" />
+<link rel="stylesheet" href="css/dashboard.css" />
+<link rel="stylesheet" href="css/panels.css" />
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "Polymarket Edge Lab",
+      "applicationCategory": "FinanceApplication",
+      "operatingSystem": "Web browser",
+      "description": "A live analysis desk for Polymarket prediction markets. It reads public market data and CLOB order books, ranks markets by quoted spread, book imbalance, fill slippage and event overround, and shows a two-sided YES/NO level-2 depth viewer with a personal watchlist and saved book snapshots.",
+      "featureList": [
+        "Live market scan with spread, imbalance and slippage scoring",
+        "Two-sided YES/NO level-2 order book viewer",
+        "Event overround check across multi-outcome events",
+        "Personal watchlist with price alerts",
+        "Saved order-book snapshots"
+      ],
+      "isAccessibleForFree": true
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What does the edge score measure?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The edge score blends four order-book signals — the quoted spread between best bid and best ask, resting-depth imbalance between the bid and ask sides, the slippage a benchmark order would pay to clear the book, and how far a multi-outcome event's prices sit from a fair 100 percent total — then scales the result down as a market approaches a decided price of 0 or 1."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What is event overround?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Overround is the sum of every outcome price inside one mutually exclusive event minus 100 percent. A total above 100 percent means the quoted prices carry a premium; below 100 percent the outcomes are collectively cheap. The lab only scores event sets whose outcomes are all present in the current scan."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where does the data come from?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The lab first asks a local snapshot service on the same origin. When that is not running it falls back to the public Polymarket Gamma market API and the public CLOB order-book API, and streams live book updates over the public CLOB market websocket."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is a sign-in required?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Scanning markets and reading order books works without an account. An account is only needed to keep a watchlist, set price alerts, and store book snapshots across devices."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#mainContent">Skip to market scan</a>
+
+<header class="topbar" id="appHeader">
+  <div class="topbar__inner">
+    <div class="brand-wordmark" aria-label="Polymarket Edge Lab">
+      <span class="brand-wordmark__lead">Polymarket</span>
+      <span class="brand-wordmark__accent">Edge Lab</span>
+    </div>
+
+    <nav class="viewnav viewnav--desktop" id="viewNav" aria-label="Dashboard sections">
+      <button type="button" class="viewnav__item is-active" data-view="markets" aria-current="page">Live scan</button>
+      <button type="button" class="viewnav__item" data-view="watchlist">Watchlist</button>
+      <button type="button" class="viewnav__item" data-view="books">Saved books</button>
+    </nav>
+
+    <div class="topbar__right">
+      <p class="feedpill" id="feedPill" data-state="idle">
+        <span class="feedpill__dot" aria-hidden="true"></span>
+        <span class="feedpill__label" id="feedLabel">Starting feed</span>
+        <span class="feedpill__latency" id="feedLatency"></span>
+      </p>
+      <button type="button" class="btn btn--ghost topbar__account" id="menuToggle" aria-expanded="false" aria-controls="appDrawer">
+        <span class="btn__bars" aria-hidden="true"></span>
+        <span id="menuToggleLabel">Account</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+
+<aside class="drawer" id="appDrawer" aria-label="Account and feed controls" aria-hidden="true">
+  <div class="drawer__head">
+    <h2 class="drawer__title">Your desk</h2>
+    <button type="button" class="btn btn--icon" id="drawerClose" aria-label="Close account panel">Close</button>
+  </div>
+
+  <nav class="viewnav viewnav--drawer" aria-label="Dashboard sections, compact">
+    <button type="button" class="viewnav__item is-active" data-view="markets">Live scan</button>
+    <button type="button" class="viewnav__item" data-view="watchlist">Watchlist</button>
+    <button type="button" class="viewnav__item" data-view="books">Saved books</button>
+  </nav>
+
+  <section class="drawer__section" id="sessionBlock" hidden>
+    <p class="drawer__eyebrow">Signed in</p>
+    <p class="drawer__value" id="sessionEmail">—</p>
+    <p class="drawer__hint" id="sessionSummary">Watchlist and snapshots sync to this account.</p>
+    <button type="button" class="btn btn--ghost btn--block" id="signOutButton">Sign out</button>
+  </section>
+
+  <section class="drawer__section" id="profileGate" hidden>
+    <p class="drawer__eyebrow">One more step</p>
+    <p class="drawer__hint">Add a desk name to finish setting up your lab. Nothing is saved until you confirm.</p>
+    <label class="field">
+      <span class="field__label">Desk name</span>
+      <input class="field__input" id="profileName" type="text" aria-label="Desk name" autocomplete="nickname" placeholder="Trading desk" maxlength="60" />
+    </label>
+    <button type="button" class="btn btn--primary btn--block" id="profileSave">Finish setup</button>
+  </section>
+
+  <section class="drawer__section" id="authPanel">
+    <p class="drawer__eyebrow" id="authHeading">Sign in to save your work</p>
+    <form id="authForm" novalidate>
+      <label class="field">
+        <span class="field__label">Email</span>
+        <input class="field__input" id="authEmail" type="email" aria-label="Email address" autocomplete="email" required placeholder="you@example.com" />
+      </label>
+      <label class="field">
+        <span class="field__label">Password</span>
+        <input class="field__input" id="authPassword" type="password" aria-label="Password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters" />
+      </label>
+      <button type="submit" class="btn btn--primary btn--block" id="authSubmit">Sign in</button>
+    </form>
+    <p class="drawer__status" id="authMessage" role="status" aria-live="polite"></p>
+    <button type="button" class="btn btn--link" id="authToggleMode">New here? Create an account</button>
+    <p class="trustnote" id="authTrustNote">Sign-in is handled securely by Supabase. If you have used another service from the same provider, the same account may work here.</p>
+  </section>
+
+  <section class="drawer__section">
+    <p class="drawer__eyebrow">Feed</p>
+    <label class="switch">
+      <input type="checkbox" id="liveToggle" aria-label="Stream live book updates" checked />
+      <span class="switch__track" aria-hidden="true"></span>
+      <span class="switch__text">Stream live book updates</span>
+    </label>
+    <label class="switch">
+      <input type="checkbox" id="autoRefreshToggle" aria-label="Auto-refresh market scan" checked />
+      <span class="switch__track" aria-hidden="true"></span>
+      <span class="switch__text">Auto-refresh market scan</span>
+    </label>
+    <button type="button" class="btn btn--ghost btn--block" id="refreshButton">Refresh now</button>
+    <p class="drawer__hint" id="feedSourceNote">Source: connecting…</p>
+  </section>
+</aside>
+
+<section class="hero" aria-labelledby="heroTitle">
+  <div class="hero__inner">
+    <p class="hero__eyebrow">Prediction-market desk</p>
+    <h1 class="hero__title" id="heroTitle">Live edge across every Polymarket order book</h1>
+    <p class="hero__lead" id="heroLead">Rank open markets by quoted spread, resting-depth imbalance and the slippage a real order would pay, then open the two-sided YES / NO book without leaving the scan.</p>
+    <div class="hero__actions">
+      <button type="button" class="btn btn--primary btn--lg" id="scanButton">Scan live markets</button>
+      <a class="btn btn--ghost btn--lg" href="#methodSection">How the scores work</a>
+    </div>
+  </div>
+</section>
+
+<nav class="viewnav viewnav--mobile" aria-label="Dashboard sections, mobile">
+  <button type="button" class="viewnav__item is-active" data-view="markets">Live scan</button>
+  <button type="button" class="viewnav__item" data-view="watchlist">Watchlist</button>
+  <button type="button" class="viewnav__item" data-view="books">Saved books</button>
+</nav>
+
+<main class="shell" id="mainContent">
+  <section class="metrics" id="metricsStrip" aria-label="Desk metrics"></section>
+
+  <div class="view" id="viewMarkets">
+    <div class="workarea">
+      <section class="panel panel--markets" id="marketsPanel" aria-labelledby="marketsHeading">
+        <div class="panel__head">
+          <div class="panel__headmain">
+            <h2 class="panel__title" id="marketsHeading">Live scan</h2>
+            <p class="panel__sub" id="marketsCount">Loading markets…</p>
+          </div>
+          <div class="panel__tools">
+            <label class="field field--inline">
+              <span class="field__label sr-only">Search markets</span>
+              <input class="field__input" id="marketSearch" type="search" aria-label="Search markets by question or event" placeholder="Search question or event" autocomplete="off" />
+            </label>
+            <label class="field field--inline">
+              <span class="field__label sr-only">Sort markets</span>
+              <select class="field__input" id="sortSelect" aria-label="Sort the market scan">
+                <option value="edge">Sort: edge score</option>
+                <option value="spread">Sort: tightest spread</option>
+                <option value="volume">Sort: 24h volume</option>
+                <option value="liquidity">Sort: resting liquidity</option>
+                <option value="move">Sort: biggest 24h move</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="chips" id="filterChips" role="group" aria-label="Market filters">
+          <button type="button" class="chip is-active" data-filter="all">All open</button>
+          <button type="button" class="chip" data-filter="tight">Spread under 2¢</button>
+          <button type="button" class="chip" data-filter="deep">Deep book</button>
+          <button type="button" class="chip" data-filter="moving">Moved 5¢+ today</button>
+          <button type="button" class="chip" data-filter="watched">Watched</button>
+        </div>
+
+        <div class="marketlist__head" aria-hidden="true">
+          <span>Market</span>
+          <span class="num">YES</span>
+          <span class="num">NO</span>
+          <span class="num">Spread</span>
+          <span class="num">24h vol</span>
+          <span class="num">Edge</span>
+          <span></span>
+        </div>
+
+        <div class="marketlist" id="marketList"></div>
+        <div class="statebox" id="marketListStatus"></div>
+      </section>
+
+      <aside class="panel panel--book" id="bookPanel" aria-labelledby="bookHeading">
+        <div class="panel__head panel__head--stack">
+          <div class="panel__headmain">
+            <h2 class="panel__title" id="bookHeading">Order book</h2>
+            <p class="panel__sub" id="bookTitle">Pick a market to load its two-sided book.</p>
+          </div>
+          <div class="panel__actions">
+            <button type="button" class="btn btn--ghost btn--sm" id="watchSelectedButton" disabled>Add to watchlist</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="saveSnapshotButton" disabled>Save snapshot</button>
+          </div>
+        </div>
+        <p class="panel__meta" id="bookMeta"></p>
+        <div class="bookstats" id="bookStats"></div>
+        <div class="books">
+          <div class="book" id="bookYes"></div>
+          <div class="book" id="bookNo"></div>
+        </div>
+        <div class="statebox" id="bookStatus"></div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="view" id="viewWatchlist" hidden>
+    <section class="panel" id="watchlistPanel" aria-labelledby="watchlistHeading">
+      <div class="panel__head">
+        <div class="panel__headmain">
+          <h2 class="panel__title" id="watchlistHeading">Watchlist</h2>
+          <p class="panel__sub" id="watchlistCount">Markets you are tracking, with live prices from the scan.</p>
+        </div>
+      </div>
+      <div class="marketlist" id="watchlistList"></div>
+      <div class="statebox" id="watchlistStatus"></div>
+    </section>
+  </div>
+
+  <div class="view" id="viewBooks" hidden>
+    <section class="panel" id="snapshotsPanel" aria-labelledby="snapshotsHeading">
+      <div class="panel__head">
+        <div class="panel__headmain">
+          <h2 class="panel__title" id="snapshotsHeading">Saved books</h2>
+          <p class="panel__sub" id="snapshotCount">Book snapshots you pinned, newest first.</p>
+        </div>
+      </div>
+      <div class="snapshotlist" id="snapshotList"></div>
+      <div class="statebox" id="snapshotStatus"></div>
+    </section>
+  </div>
+
+  <section class="method" id="methodSection" aria-labelledby="methodHeading">
+    <h2 class="method__title" id="methodHeading">How the scores work</h2>
+    <div class="method__grid">
+      <article class="method__card">
+        <h3>Quoted spread</h3>
+        <p>Best ask minus best bid, in cents. A 1¢ spread on a dollar-denominated contract is the cheapest possible round trip; anything past 4¢ costs real money to enter and exit.</p>
+      </article>
+      <article class="method__card">
+        <h3>Book imbalance</h3>
+        <p>Resting bid depth against resting ask depth across the top of the book. Positive readings mean buyers are queued deeper than sellers.</p>
+      </article>
+      <article class="method__card">
+        <h3>Fill slippage</h3>
+        <p>What a benchmark order would actually pay to walk the book, measured against the mid. It separates a tight quote from a book that can absorb size.</p>
+      </article>
+      <article class="method__card">
+        <h3>Event overround</h3>
+        <p>Every outcome price inside one mutually exclusive event, summed. Above 100% the quoted set carries a premium; below 100% they are collectively cheap. Partial sets are skipped rather than guessed.</p>
+      </article>
+    </div>
+    <p class="method__note">Prices come from public Polymarket market and order-book endpoints. Figures are analysis aids, not trading advice, and the lab never places orders or holds funds.</p>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>Polymarket Edge Lab · Read-only market analysis · Data from the public Polymarket market and order-book APIs</p>
+</footer>
+
+<div class="toast-region" id="toastRegion" role="status" aria-live="polite"></div>
+
+<div class="apploader" id="appLoader" role="status" aria-busy="false" aria-live="polite" hidden>
+  <div class="apploader__card">
+    <span class="apploader__pulse" aria-hidden="true"></span>
+    <p class="apploader__text" id="appLoaderText">Working…</p>
+  </div>
+</div>
+
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script defer src="data/supabaseConfig.js"></script>
+<script defer src="js/config.js"></script>
+<script defer src="js/format.js"></script>
+<script defer src="js/edge.js"></script>
+<script defer src="js/state.js"></script>
+<script defer src="js/api.js"></script>
+<script defer src="js/supabaseClient.js"></script>
+<script defer src="js/watchlist.js"></script>
+<script defer src="js/account.js"></script>
+<script defer src="js/render.js"></script>
+<script defer src="js/main.js"></script>
+</body>
+</html>

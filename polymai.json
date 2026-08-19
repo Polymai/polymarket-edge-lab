@@ -1,0 +1,9 @@
+{
+  "name": "POLYMARKET EDGE LAB",
+  "appId": "app720",
+  "runtimeRoot": ".",
+  "entrypoint": "index.html",
+  "platform": {
+    "capabilities": {}
+  }
+}

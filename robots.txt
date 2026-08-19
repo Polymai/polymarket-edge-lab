@@ -1,0 +1,16 @@
+# Polymarket Edge Lab
+# Public pages describe the product; account data is never crawlable.
+
+User-agent: *
+Allow: /
+
+# ChatGPT Search / discovery
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+# Training crawlers stay off until the site owner opts in.
+User-agent: GPTBot
+Disallow: /

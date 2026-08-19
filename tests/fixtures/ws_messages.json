@@ -1,0 +1,104 @@
+{
+  "description": "Sanitized official-format frames from the public CLOB market websocket channel, in arrival order. Fixtures only: the runtime app never reads this file.",
+  "subscribe": {
+    "assets_ids": [
+      "11111111111111111111111111111111111111111111111111111111111111111",
+      "22222222222222222222222222222222222222222222222222222222222222222"
+    ],
+    "type": "market"
+  },
+  "frames": [
+    [
+      {
+        "event_type": "book",
+        "market": "0xfixture0000000000000000000000000000000000000000000000000000000001",
+        "asset_id": "11111111111111111111111111111111111111111111111111111111111111111",
+        "timestamp": "1790000000000",
+        "hash": "fixture0aa11bb22cc33dd44ee55ff66aa77bb88",
+        "bids": [
+          { "price": "0.58", "size": "1975.40" },
+          { "price": "0.60", "size": "860.25" },
+          { "price": "0.61", "size": "512.00" }
+        ],
+        "asks": [
+          { "price": "0.66", "size": "3105.25" },
+          { "price": "0.64", "size": "1480.00" },
+          { "price": "0.63", "size": "705.50" }
+        ]
+      },
+      {
+        "event_type": "book",
+        "market": "0xfixture0000000000000000000000000000000000000000000000000000000001",
+        "asset_id": "22222222222222222222222222222222222222222222222222222222222222222",
+        "timestamp": "1790000000000",
+        "hash": "fixture0bb22cc33dd44ee55ff66aa77bb88cc99",
+        "bids": [
+          { "price": "0.36", "size": "2410.00" },
+          { "price": "0.37", "size": "1180.00" }
+        ],
+        "asks": [
+          { "price": "0.40", "size": "3320.00" },
+          { "price": "0.39", "size": "1650.00" }
+        ]
+      }
+    ],
+    {
+      "event_type": "price_change",
+      "market": "0xfixture0000000000000000000000000000000000000000000000000000000001",
+      "timestamp": "1790000004000",
+      "price_changes": [
+        {
+          "asset_id": "11111111111111111111111111111111111111111111111111111111111111111",
+          "price": "0.62",
+          "size": "4180.00",
+          "side": "BUY",
+          "hash": "fixture0cc33dd44ee55ff66aa77bb88cc99dd00",
+          "best_bid": "0.62",
+          "best_ask": "0.63"
+        },
+        {
+          "asset_id": "22222222222222222222222222222222222222222222222222222222222222222",
+          "price": "0.38",
+          "size": "4180.00",
+          "side": "SELL",
+          "hash": "fixture0dd44ee55ff66aa77bb88cc99dd00ee11",
+          "best_bid": "0.37",
+          "best_ask": "0.38"
+        }
+      ]
+    },
+    {
+      "event_type": "price_change",
+      "market": "0xfixture0000000000000000000000000000000000000000000000000000000001",
+      "timestamp": "1790000006000",
+      "price_changes": [
+        {
+          "asset_id": "11111111111111111111111111111111111111111111111111111111111111111",
+          "price": "0.61",
+          "size": "0",
+          "side": "BUY",
+          "hash": "fixture0ee55ff66aa77bb88cc99dd00ee11ff22",
+          "best_bid": "0.62",
+          "best_ask": "0.63"
+        }
+      ]
+    },
+    {
+      "event_type": "last_trade_price",
+      "market": "0xfixture0000000000000000000000000000000000000000000000000000000001",
+      "asset_id": "11111111111111111111111111111111111111111111111111111111111111111",
+      "price": "0.62",
+      "size": "250.00",
+      "side": "BUY",
+      "timestamp": "1790000007000"
+    },
+    {
+      "event_type": "tick_size_change",
+      "market": "0xfixture0000000000000000000000000000000000000000000000000000000001",
+      "asset_id": "11111111111111111111111111111111111111111111111111111111111111111",
+      "old_tick_size": "0.01",
+      "new_tick_size": "0.001",
+      "timestamp": "1790000008000"
+    }
+  ]
+}
